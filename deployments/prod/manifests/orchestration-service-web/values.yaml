@@ -1,0 +1,71 @@
+---
+image:
+  repository: registry.gitlab.com/libersave1/asb-media/aedflow/orchestration-service/web
+  tag: RELEASE-prod-bece6cda #420
+replicaCount: 1
+nameOverride: orchestration-service-web
+imagePullSecrets:
+  - name: gitlab-registry-credentials
+serviceAccount:
+  create: false
+  name: default-application
+service:
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8000"
+    prometheus.io/path: "/metrics"
+  port: 8000
+podSecurityContext:
+  runAsUser: 65534
+  runAsGroup: 65534
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+# need to be defined!!!
+resources: null
+# need to be defined!!!
+livenessProbe: null
+# need to be defined!!!
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+nodeSelector:
+  Group: main-instance
+env:
+  KAFKA_BROKER: assbt-prod-redpanda.assbt-prod.svc:9093
+  KAFKA_TOPIC: routed-v4
+  KAFKA_SCHEMA_REGISTRY_URL: https://assbt-prod-redpanda.assbt-prod.svc:8081
+  STRAPI_URL: http://assbt-prod-strapi.assbt-prod.svc:1337
+  REDIS_HOST: assbt-prod-redis-master.assbt-prod.svc
+  REDIS_PORT: 6379
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+mountExistedSecret:
+  assbt-prod-redpanda-default-cert:
+    mountPath: /source-secrets/
+    items:
+      - key: ca.crt
+      - key: tls.crt
+existedSecret:
+  - name: KAFKA_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: milvus-kafka
+        key: kafka-admin-username
+  - name: KAFKA_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: milvus-kafka
+        key: kafka-admin-password
+  - name: STRAPI_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: orchestration-service-secret
+        key: strapi-token
+lifecycle:
+  postStart:
+    exec:
+      command: ["/bin/sh", "-c", "cat /source-secrets/ca.crt /source-secrets/tls.crt >> /app/kafka.crt"]

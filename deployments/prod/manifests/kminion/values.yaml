@@ -1,0 +1,56 @@
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+
+deployment:
+  volumes:
+    secrets:
+      - secretName: assbt-prod-redpanda-default-cert
+        mountPath: /source-secrets/
+  env:
+    values:
+      - name: KAFKA_SASL_MECHANISM
+        value: SCRAM-SHA-512
+    secretKeyRefs:
+      - name: KAFKA_SASL_PASSWORD
+        secretName: milvus-kafka
+        secretKey: kafka-admin-password
+      - name: KAFKA_SASL_USERNAME
+        secretName: milvus-kafka
+        secretKey: kafka-admin-username
+
+kminion:
+  config:
+    kafka:
+      brokers:
+        - assbt-prod-redpanda.assbt-prod.svc.cluster.local:9093
+      sasl:
+        enabled: true
+        mechanism: "${KAFKA_SASL_MECHANISM}"
+        username: "${KAFKA_SASL_USERNAME}"
+        password: "${KAFKA_SASL_PASSWORD}"
+      tls:
+        enabled: true
+        caFilepath: /source-secrets/ca.crt
+        insecureSkipTlsVerify: false
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+    prometheus.io/path: "/metrics"

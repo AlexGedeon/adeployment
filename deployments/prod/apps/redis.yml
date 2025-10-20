@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: assbt-prod-redis
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: "/deployments/prod/manifests/redis"
+spec:
+  project: main
+  sources:
+    - repoURL: 'registry-1.docker.io/bitnamicharts'
+      chart: redis
+      targetRevision: 22.0.4
+      helm:
+        valueFiles:
+          - $values/deployments/prod/manifests/redis/values.yaml
+    - repoURL: 'https://gitlab.com/libersave1/asb-media/devops/argocd-deployment.git'
+      path: deployments/prod/manifests/redis/extra
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: assbt-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true

@@ -1,0 +1,31 @@
+---
+image:
+  repository: registry.gitlab.com/libersave1/asb-media/aedflow/orchestration-service/taskiq-worker
+  tag: RELEASE-qa-bece6cda #416
+replicaCount: 1
+nameOverride: orchestration-service-taskiq-worker
+imagePullSecrets:
+  - name: gitlab-registry-credentials
+serviceAccount:
+  create: false
+  name: default-application
+service:
+  port: 8000
+podSecurityContext:
+  runAsUser: 65534
+  runAsGroup: 65534
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+# need to be defined!!!
+resources: null
+# need to be defined!!!
+livenessProbe: null
+# need to be defined!!!
+readinessProbe: null
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule

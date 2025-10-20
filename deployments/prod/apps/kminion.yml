@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: assbt-prod-kminion
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: "/deployments/prod/manifests/kminion"
+spec:
+  project: main
+  sources:
+    - repoURL: 'https://charts.redpanda.com'
+      chart: kminion
+      targetRevision: 0.14.2
+      helm:
+        valueFiles:
+          - $values/deployments/prod/manifests/kminion/values.yaml
+    - repoURL: 'https://gitlab.com/libersave1/asb-media/devops/argocd-deployment.git'
+      path: deployments/prod/manifests/kminion/extra
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: assbt-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true

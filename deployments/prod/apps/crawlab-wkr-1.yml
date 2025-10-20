@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: assbt-prod-crawlab-wkr-1
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: "/deployments/prod/manifests/crawlab-wkr-1"
+spec:
+  project: main
+  sources:
+    - repoURL: 'https://gitlab.com/api/v4/projects/48837191/packages/helm/stable'
+      chart: base-deployment
+      targetRevision: 0.7.5
+      helm:
+        valueFiles:
+          - $values/deployments/prod/manifests/crawlab-wkr-1/values.yaml
+    - repoURL: 'https://gitlab.com/libersave1/asb-media/devops/argocd-deployment.git'
+      path: deployments/prod/manifests/crawlab-wkr-1/extra
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: assbt-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false # Namespace Auto-Creation ensures that namespace specified as the application destination exists in the destination cluster.
+      - PruneLast=true # Allow the ability for resource pruning to happen as a final, implicit wave of a sync operation

@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus-server
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: "/deployments/prod/manifests/prometheus-server"
+spec:
+  project: default
+  sources:
+    - repoURL: 'https://prometheus-community.github.io/helm-charts'
+      chart: prometheus
+      targetRevision: 27.22.0
+      helm:
+        valueFiles:
+          - $values/deployments/prod/manifests/prometheus-server/values.yaml
+    - repoURL: 'https://gitlab.com/libersave1/asb-media/devops/argocd-deployment.git'
+      path: deployments/prod/manifests/prometheus-server/extra
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: metrics
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false # Namespace Auto-Creation ensures that namespace specified as the application destination exists in the destination cluster.
+      - PruneLast=true # Allow the ability for resource pruning to happen as a final, implicit wave of a sync operation

@@ -1,0 +1,63 @@
+# Vector (Datadog) - Agent (DaemonSet) configuration for Kubernetes logs
+# Best practices:
+# - Pinned chart version set in the Application manifest
+# - Keep environment-specific deltas in values-override.yaml
+# - Output to stdout (to be wired to OpenSearch later)
+# - Exclude control/system namespaces and specific noisy pods
+
+role: Agent # Deploy as a DaemonSet on all nodes
+
+# Ensure the agent runs on all nodes, including tainted ones
+# by tolerating all taints (matches any key/effect)
+tolerations:
+  - operator: Exists
+
+# RBAC/serviceAccount are managed by the chart defaults.
+# Namespace is controlled by the Argo CD Application destination (vector).
+
+# Resource requests/limits - tune as needed
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Custom Vector configuration
+customConfig:
+  data_dir: /vector-data-dir
+  # Global log schema (Vector wraps messages into JSON objects by default when encoding to json)
+  log_schema:
+    message_key: message
+    host_key: host
+    timestamp_key: timestamp
+
+  sources:
+    kubernetes_logs:
+      type: kubernetes_logs
+
+  transforms:
+    # Drop specific pods/services we do not want to collect logs from
+    drop_excluded_pods:
+      type: filter
+      inputs: [kubernetes_logs]
+      condition: '.kubernetes.pod_name != "milvus-etcd-0" && .kubernetes.pod_name != "milvus-etcd-1" && .kubernetes.pod_name != "milvus-etcd-2"'
+    drop_system_namespaces:
+      type: filter
+      inputs: [drop_excluded_pods]
+      condition: '.kubernetes.namespace != "kube-system" && .kubernetes.namespace != "kube-public" && .kubernetes.namespace != "cert-manager" && .kubernetes.namespace != "external-dns" && .kubernetes.namespace != "external-secrets" && .kubernetes.namespace != "gitlab-agent-assbt-eks-prod" && .kubernetes.namespace != "kube-node-lease"  && .kubernetes.namespace != "gitlab-agent-assbt-eks-prod" && .kubernetes.namespace != "argocd" && .kubernetes.namespace != "metrics" && .kubernetes.namespace != "vector" && .kubernetes.namespace != "vpa"'
+
+  sinks:
+    to_aggregator:
+      type: vector
+      inputs: [drop_system_namespaces]
+      address: vector-aggregator.vector.svc.cluster.local:9000
+      healthcheck: true
+      batch:
+        max_events: 1000
+        timeout_secs: 2
+      buffer:
+        type: disk
+        max_size: 1073741952
+        when_full: block

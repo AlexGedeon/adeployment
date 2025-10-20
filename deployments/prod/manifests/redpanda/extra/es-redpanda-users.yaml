@@ -1,0 +1,27 @@
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: es-redpanda-users
+  namespace: assbt-prod
+spec:
+  data:
+    - remoteRef:
+        key: assbt-prod-assbt-prod-app-8usl-secret
+        property: kafka-admin-username
+        version: AWSCURRENT
+      secretKey: kafka_admin_username
+    - remoteRef:
+        key: assbt-prod-assbt-prod-app-8usl-secret
+        property: kafka-admin-password
+        version: AWSCURRENT
+      secretKey: kafka_admin_password
+  secretStoreRef:
+    kind: SecretStore
+    name: external-secret-assbt-prod
+  target:
+    creationPolicy: Owner
+    name: redpanda-users
+    template:
+      data:
+        users.txt: "{{ .kafka_admin_username }}:{{ .kafka_admin_password }}"

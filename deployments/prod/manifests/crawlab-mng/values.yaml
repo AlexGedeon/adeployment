@@ -1,0 +1,216 @@
+replicaCount: 1
+
+image:
+  repository: crawlabteam/crawlab
+  tag: latest
+
+nameOverride: assbt-prod-crawlab-mng
+podLabels:
+  vector.dev/exclude: "true"
+podSecurityContext:
+  runAsNonRoot: false
+containerSecurityContext:
+  allowPrivilegeEscalation: true
+  capabilities:
+    add:
+      - ALL
+    drop: null
+  seccompProfile:
+    type: Unconfined
+ingressPrimary:
+  enabled: false
+
+ingressSecondary:
+  enabled: true
+  hosts:
+    - host: crawlab-public.prod-assbt.evasrebil.com
+      paths:
+        - path: /api/system-info
+          pathType: Exact
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/group.name: management.public
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}, {"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/target-type: ip
+  className: alb
+  tls:
+    - hosts:
+        - '*.prod-assbt.evasrebil.com'
+
+service:
+  type: ClusterIP
+  port: 8080
+  extraTargets:
+    - port: 9666
+      name: grpc
+
+resources:
+  limits:
+    cpu: 4000m
+    memory: 14Gi
+  requests:
+    cpu: 2000m
+    memory: 4Gi
+
+livenessProbe: {}
+readinessProbe: {}
+
+env:
+  CRAWLAB_NODE_MASTER: 'Y'
+  CRAWLAB_SETTING_ALLOWREGISTER: 'Y'
+  CRAWLAB_SERVER_LANG_NODE: 'Y'
+  CRAWLAB_SERVER_LANG_JAVA: 'N'
+  CRAWLAB_SERVER_LANG_DOTNET: 'N'
+  CRAWLAB_SERVER_REGISTER_TYPE: 'hostname'
+  SECURITY_PROTOCOL: SASL_SSL
+  SASL_MECHANISMS: SCRAM-SHA-512
+  SHEMA_REGISTRY_BASIC_CREDENTIALS_SOURCE: USER_INFO
+  SSL_ENDPOINT_IDENTIFICATION_ALGORITM: none
+  SSL_CA_LOCATION: /secrets/ca.crt
+  SHEMA_REGISTRY_SSL_CA_LOCATION: /secrets/ca.crt
+  TOPIC_NAME: "source-v4"
+
+existedSecret:
+  - name: CRAWLAB_MONGO_URI
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_mongo_db_uri
+  - name: DATABASE_URI
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_postgresql_db_uri
+  - name: DBNAME
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_postgresql_db_name
+  - name: DBHOST
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_postgresql_db_host
+  - name: DBUSER
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_postgresql_db_user
+  - name: DBPASS
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_postgresql_db_pass
+  - name: SCRAPOPS_PROXY_KEY
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_scrapops_proxy_key
+  - name: PROXY_API_URL
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_proxy_api_url
+  - name: ZYTE_API_KEY
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_zyte_api_key
+  - name: CRAWLAB_USER_LOGIN
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_user_login
+  - name: CRAWLAB_USER_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_user_password
+  - name: CRAWLAB_API_BASE_URL
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_api_base_url
+  - name: CRAWLAB_AUTH_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_auth_token
+  - name: BOOTSTRAP_SERVERS
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_redpanda_bootstrap_servers
+  - name: SCHEMA_REGISTRY_URL
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_redpanda_schema_registry_url
+  - name: SASL_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_redpanda_sasl_username
+  - name: SASL_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_redpanda_sasl_password
+  - name: SHEMA_REGISTRY_BASIC_CREDENTIALS_USER_INFO
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_redpanda_schema_registry_basic_credentials_user_info
+  - name: AWS_ACCESS_KEY_ID
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_content_s3_access_key_id
+  - name: AWS_SECRET_ACCESS_KEY
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_content_s3_access_secret_key
+  - name: BUCKET_NAME
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_content_s3_bucket
+  - name: AWS_REGION
+    valueFrom:
+      secretKeyRef:
+        name: crawlab-secrets
+        key: crawlab_content_s3_region
+
+mountExistedSecret:
+  assbt-prod-redpanda-default-cert:
+    items:
+      - key: ca.crt
+
+strategy:
+  type: Recreate
+  rollingUpdate: null
+persistence:
+  enabled: true
+  storageClass: ebs-gp3
+  ReadWriteMany:
+    - ReadWriteMany
+  size: 80Gi
+  mountPath: "/data"
+  extraMountPaths:
+    - mountPath: "/var/log/crawlab"
+      subPath: "logs"
+    - mountPath: "/root/.crawlab"
+      subPath: "meta"
+
+nodeSelector:
+  Group: crawlab-manage-instance
+
+tolerations:
+  - key: "dedicated"
+    operator: "Equal"
+    value: "crawlab-manage"
+    effect: "NoSchedule"

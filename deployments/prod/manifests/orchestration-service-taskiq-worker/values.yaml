@@ -1,0 +1,73 @@
+---
+image:
+  repository: registry.gitlab.com/libersave1/asb-media/aedflow/orchestration-service/taskiq-worker
+  tag: RELEASE-prod-bece6cda #419
+replicaCount: 1
+nameOverride: orchestration-service-taskiq-worker
+imagePullSecrets:
+  - name: gitlab-registry-credentials
+serviceAccount:
+  create: false
+  name: default-application
+service:
+  port: 8000
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "9090"
+    prometheus.io/path: "/metrics"
+  extraTargets:
+    - port: 9090
+      name: metrics
+podSecurityContext:
+  runAsUser: 65534
+  runAsGroup: 65534
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+# need to be defined!!!
+resources: null
+# need to be defined!!!
+livenessProbe: null
+# todo: Add healthcheck when its added
+# https://github.com/taskiq-python/taskiq/pull/489
+readinessProbe: null
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+mountExistedSecret:
+  assbt-prod-redpanda-default-cert:
+    mountPath: /source-secrets/
+    items:
+      - key: ca.crt
+      - key: tls.crt
+env:
+  KAFKA_BROKER: assbt-prod-redpanda.assbt-prod.svc:9093
+  KAFKA_TOPIC: routed-v4
+  KAFKA_SCHEMA_REGISTRY_URL: https://assbt-prod-redpanda.assbt-prod.svc:8081
+  STRAPI_URL: http://assbt-prod-strapi.assbt-prod.svc:1337
+  DEDUPLICATION_SERVICE_URL: http://deduplication-service.assbt-prod.svc:8080
+  REDIS_HOST: assbt-prod-redis-master.assbt-prod.svc
+  REDIS_PORT: 6379
+existedSecret:
+  - name: KAFKA_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: milvus-kafka
+        key: kafka-admin-username
+  - name: KAFKA_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: milvus-kafka
+        key: kafka-admin-password
+  - name: STRAPI_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: orchestration-service-secret
+        key: strapi-token
+lifecycle:
+  postStart:
+    exec:
+      command: ["/bin/sh", "-c", "cat /source-secrets/ca.crt /source-secrets/tls.crt >> /app/kafka.crt"]

@@ -1,0 +1,16 @@
+# ---
+# apiVersion: gateway.networking.k8s.io/v1
+# kind: GRPCRoute
+# metadata:
+#   name: grpc-route-milvus
+#   namespace: assbt-prod
+# spec:
+#   parentRefs:
+#     - name: internal
+#   hostnames:
+#     - milvus.prod-assbt.evasrebil.com
+#   rules:
+#     - backendRefs:
+#         - name: milvus
+#           namespace: assbt-prod
+#           port: 19530

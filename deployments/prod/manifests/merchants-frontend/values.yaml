@@ -1,0 +1,56 @@
+---
+image:
+  repository: registry.gitlab.com/libersave1/asb-media/merchants-publication-services/merchant-frontend
+  tag: RELEASE-prod-6166345c
+replicaCount: 2
+nameOverride: merchants-frontend
+imagePullSecrets:
+  - name: gitlab-registry-credentials
+serviceAccount:
+  create: false
+  name: default-application
+service:
+  port: 3000
+podSecurityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+resources: null
+livenessProbe: null
+readinessProbe: null
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+ingressPrimary:
+  enabled: false
+ingressSecondary:
+  enabled: true
+  hosts:
+    - paths:
+        - path: /
+          pathType: Prefix
+  className: alb
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: merchants-cdn.prod-assbt.evasrebil.com
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/group.name: public.cdn
+    alb.ingress.kubernetes.io/security-group-prefix-lists: pl-a3a144ca
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    alb.ingress.kubernetes.io/healthcheck-port: traffic-port
+    alb.ingress.kubernetes.io/healthcheck-path: /robots.txt
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: '10'
+    alb.ingress.kubernetes.io/healthcheck-timeout-seconds: '5'
+    alb.ingress.kubernetes.io/success-codes: '200'
+    alb.ingress.kubernetes.io/healthy-threshold-count: '3'
+  tls:
+    - hosts:
+        - '*.prod-assbt.evasrebil.com'

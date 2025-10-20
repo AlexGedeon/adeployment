@@ -1,0 +1,32 @@
+env:
+  GF_SERVER_ROOT_URL: "https://grafana-ui.prod-assbt.evasrebil.com/"
+
+persistence:
+  enabled: true
+  storageClassName: ebs-gp3
+  size: 5Gi
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-server-server:9090
+        access: proxy
+        isDefault: true
+
+adminPassword: "YourSecurePassword"  # Change this!
+
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+
+grafana.ini:
+  unified_alerting:
+    enabled: true
+  alerting:
+    enabled: false

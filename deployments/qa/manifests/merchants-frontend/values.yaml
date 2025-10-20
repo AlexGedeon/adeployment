@@ -1,0 +1,46 @@
+---
+image:
+  repository: registry.gitlab.com/libersave1/asb-media/merchants-publication-services/merchant-frontend
+  tag: RELEASE-qa-2326cc6e
+replicaCount: 1
+nameOverride: merchants-frontend
+imagePullSecrets:
+  - name: gitlab-registry-credentials
+serviceAccount:
+  create: false
+  name: default-application
+service:
+  port: 3000
+podSecurityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+resources: null
+livenessProbe: null
+readinessProbe: null
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+ingressPrimary:
+  enabled: true
+  hosts:
+    - host: merchants-frontend.qa-assbt.evasrebil.com
+      paths:
+        - path: /
+          pathType: Prefix
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/group.name: management.internal
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}, {"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/conditions.merchants-frontend: |
+      [{"field":"http-header","httpHeaderConfig":{"httpHeaderName":"Authorization","values":["Basic dXNlcjp1c2Vy"]}}]

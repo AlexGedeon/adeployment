@@ -1,0 +1,61 @@
+server:
+  service:
+    servicePort: 9090
+  persistentVolume:
+    storageClass: "ebs-gp3"
+    size: 50Gi
+  retention: 15d
+  nodeSelector:
+    Group: main-instance
+  tolerations:
+    - key: dedicated
+      value: main
+      effect: NoSchedule
+  mountExistedSecret:
+    assbt-prod-redpanda-default-cert:
+      mountPath: /source-secrets/
+      items:
+        - key: ca.crt
+
+extraScrapeConfigs: |
+  - job_name: 'app-metrics'
+    metrics_path: /metrics
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - cleaning-service-dft.assbt-prod.svc.cluster.local:9090
+          - completion-service-dft.assbt-prod.svc.cluster.local:9090
+          - enrichment-service-dft.assbt-prod.svc.cluster.local:9090
+          - extraction-service-pipeline-dft.assbt-prod.svc.cluster.local:9090
+          - extraction-service-rest-dft.assbt-prod.svc.cluster.local:9090
+          - ghost-formatter-dft.assbt-prod.svc.cluster.local:9090
+          - ghost-publisher-dft.assbt-prod.svc.cluster.local:9090
+          - image-service-dft.assbt-prod.svc.cluster.local:9090
+          - metadata-extraction-service-dft.assbt-prod.svc.cluster.local:9090
+          - pre-publisher-service-dft.assbt-prod.svc.cluster.local:9090
+          - rewriter-service-dft.assbt-prod.svc.cluster.local:9090
+          - scoring-service-dft.assbt-prod.svc.cluster.local:9090
+          - translater-service-dft.assbt-prod.svc.cluster.local:9090
+          - translater-service-pre-en.assbt-prod.svc.cluster.local:9090
+          - validation-service-dft.assbt-prod.svc.cluster.local:9090
+          - dotcms-publisher-dft.assbt-prod.svc.cluster.local:9090
+  - job_name: 'redpanda-metrics'
+    metrics_path: /metrics
+    scrape_interval: 15s
+    scheme: https
+    tls_config:
+      ca_file: /source-secrets/ca.crt
+      insecure_skip_verify: false
+    static_configs:
+      - targets:
+          - assbt-prod-redpanda.assbt-prod.svc.cluster.local:9644
+
+
+prometheus-node-exporter:
+  enabled: false
+
+prometheus-pushgateway:
+  enabled: false
+
+alertmanager:
+  enabled: false

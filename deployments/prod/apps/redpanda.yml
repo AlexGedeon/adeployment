@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: assbt-prod-redpanda
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: "/deployments/prod/manifests/redpanda"
+spec:
+  project: main
+  sources:
+    - repoURL: 'https://charts.redpanda.com'
+      chart: redpanda
+      targetRevision: 5.10.2
+      helm:
+        valueFiles:
+          - $values/deployments/prod/manifests/redpanda/values.yaml
+    - repoURL: 'https://gitlab.com/libersave1/asb-media/devops/argocd-deployment.git'
+      path: deployments/prod/manifests/redpanda/extra
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: assbt-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false # Namespace Auto-Creation ensures that namespace specified as the application destination exists in the destination cluster.
+      - PruneLast=true # Allow the ability for resource pruning to happen as a final, implicit wave of a sync operation

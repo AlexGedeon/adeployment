@@ -1,0 +1,45 @@
+---
+image:
+  repository: registry.gitlab.com/libersave1/asb-media/aedflow/gliner-service
+  tag: RELEASE-prod-e0cfb162
+replicaCount: 1
+nameOverride: gliner-service
+imagePullSecrets:
+  - name: gitlab-registry-credentials
+serviceAccount:
+  create: false
+  name: default-application
+service:
+  port: 8000
+podSecurityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+resources: null
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+strategy:
+  type: Recreate
+  rollingUpdate: null
+persistence:
+  enabled: true
+  storageClass: ebs-gp3
+  ReadWriteMany:
+    - ReadWriteMany
+  size: 50Gi
+  mountPath: "/.cache"

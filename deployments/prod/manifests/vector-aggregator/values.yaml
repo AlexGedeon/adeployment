@@ -1,0 +1,131 @@
+# Vector Aggregator - central log processing Deployment
+# Follows the same chart (helm.vector.dev/vector) with role Aggregator.
+# Outputs to stdout and OpenSearch (via Elasticsearch-compatible sink).
+
+role: Aggregator
+
+# Typical modest resources; tune based on throughput
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+# Expose a ClusterIP Service so Agents can ship via the Vector protocol
+service:
+  enabled: true
+  type: ClusterIP
+  ports:
+    - name: vector
+      port: 9000
+      targetPort: 9000
+      protocol: TCP
+
+customConfig:
+  data_dir: /vector-data-dir
+
+  # Ingest events from Agents using the Vector protocol
+  sources:
+    vector_in:
+      type: vector
+      address: 0.0.0.0:9000
+
+  transforms:
+    parse_json_logs:
+      type: remap
+      inputs: [vector_in]
+      source: |
+        # Parse JSON in .message and promote common fields for OpenSearch
+        if exists(.message) && is_string(.message) {
+          v, err = parse_json(.message)
+          if err == null {
+            .appx = v
+
+            # Level/severity normalization
+            if exists(.appx.level) { .appx.level = to_string!(.appx.level) }
+            if exists(.appx.severity) {
+              .appx.level = to_string!(.appx.severity)
+              del(.appx.severity)
+            }
+
+            # Message normalization
+            if exists(.appx.message) { .appx.message = to_string!(.appx.message) }
+            if !exists(.appx.message) && exists(.appx.msg) {
+              .appx.message = to_string!(.appx.msg)
+              del(.appx.msg)
+            }
+
+            # Promote useful fields from payload
+            if exists(.appx.app) { .appx.app = to_string!(.appx.app) }
+            if exists(.appx.logger_name) { .appx.logger_name = to_string!(.appx.logger_name) }
+
+            # Prefer payload timestamp when present and valid
+            if exists(.appx.timestamp) {
+              ts, ts_err = parse_timestamp(.appx.timestamp, format: "%+")
+              if ts_err == null {
+                .timestamp = ts
+                del(.appx.timestamp)
+              }
+            }
+            if !exists(.timestamp) && exists(.appx.ts) {
+              ts, ts_err = parse_timestamp(.appx.ts, format: "%+")
+              if ts_err == null {
+                .timestamp = ts
+                del(.appx.timestamp)
+              }
+            }
+            del(.message)
+          }
+        }
+
+    sanitize_k8s_meta:
+      type: remap
+      inputs: [parse_json_logs]
+      source: |
+        # Sanitize Kubernetes metadata to avoid mapping conflicts in OpenSearch
+        if exists(.kubernetes) && is_object(.kubernetes) {
+          # 1) Sanitize pod_labels
+          if exists(.kubernetes.pod_labels) && is_object(.kubernetes.pod_labels) {
+            # Move plain 'app' label out to avoid conflict with 'app.kubernetes.io/*'
+            if exists(.kubernetes.pod_labels.app) {
+              if is_string(.kubernetes.pod_labels.app) {
+                .kubernetes.pod_label.appx = to_string!(.kubernetes.pod_labels.app)
+              }
+              del(.kubernetes.pod_labels.app)
+            }
+          }
+        }
+
+  # Forward to OpenSearch and keep stdout for safety
+  sinks:
+    opensearch:
+      type: elasticsearch
+      inputs: [sanitize_k8s_meta]
+      endpoints: ["https://os-dashboard.prod-assbt.evasrebil.com"]
+      api_version: v8
+      suppress_type_name: true
+      mode: bulk
+      bulk:
+        index: "kubernetes-logs-%Y.%m.%d"
+      compression: gzip
+      healthcheck: true
+      batch:
+        max_events: 1000
+        timeout_secs: 5
+      request:
+        in_flight_limit: 10
+        timeout_secs: 30
+        retry_initial_backoff_secs: 1
+        retry_max_duration_secs: 600
+      buffer:
+        type: disk
+        max_size: 1073741952
+        when_full: block
+      auth:
+        strategy: aws
+      aws:
+        region: eu-central-1
+      tls:
+        verify_certificate: true

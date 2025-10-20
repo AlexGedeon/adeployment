@@ -1,0 +1,16 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-route-milvus-attu
+  namespace: assbt-prod
+spec:
+  parentRefs:
+    - name: internal
+  hostnames:
+    - milvus-attu.prod-assbt.evasrebil.com
+  rules:
+    - backendRefs:
+        - name: milvus-attu
+          namespace: assbt-prod
+          port: 3000

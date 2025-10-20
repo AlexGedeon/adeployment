@@ -1,0 +1,3 @@
+# Environment-specific overrides for Vector in prod
+# Keep this minimal; primary config lives in values.yaml
+{}

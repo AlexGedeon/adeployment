@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: merchants-frontend
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: "/deployments/prod/manifests/merchants-frontend/extra"
+spec:
+  project: main
+  sources:
+    - repoURL: 'https://gitlab.com/api/v4/projects/48837191/packages/helm/stable'
+      chart: base-deployment
+      targetRevision: 0.7.4
+      helm:
+        valueFiles:
+          - $values/deployments/prod/manifests/merchants-frontend/values.yaml
+          - $values/deployments/prod/manifests/merchants-frontend/values-override.yaml
+    - repoURL: 'https://gitlab.com/libersave1/libersave/backend/argocd-deployment.git'
+      targetRevision: HEAD
+      path: deployments/prod/manifests/merchants-frontend/extra
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: merchants-publication-services
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true

@@ -1,0 +1,134 @@
+{{- $root := . -}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "base-cronjob.fullname" . }}
+  labels:
+    {{- include "base-cronjob.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.schedule }}
+  successfulJobsHistoryLimit: {{ .Values.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          {{- with .Values.podAnnotations }}
+          annotations:
+            {{ toYaml . | nindent 12 }}
+          {{- end }}
+          labels:
+            {{ include "base-cronjob.selectorLabels" . | nindent 12 }}
+        spec:
+          restartPolicy: {{ .Values.restartPolicy }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{ toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if (.Values.priorityClassName)}}
+          priorityClassName: {{ .Values.priorityClassName }}
+          {{- end }}
+          serviceAccountName: {{ include "base-cronjob.serviceAccountName" . }}
+          securityContext:
+            {{ toYaml .Values.podSecurityContext | nindent 12 }}
+          {{- with .Values.initContainers }}
+          initContainers:
+            {{ toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            {{- with .Values.sidecarContainers }}
+              {{ toYaml . | nindent 12 }}
+            {{- end }}
+            - name: {{ include "base-cronjob.name" . }}
+              securityContext:
+                {{ toYaml .Values.containerSecurityContext | nindent 16 }}
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              {{- if (.Values.command)}}
+              command: {{ .Values.command }}
+              {{- end }}
+              {{- if (.Values.args)}}
+              args: {{ .Values.args }}
+              {{- end }}
+              ports:
+                - name: http
+                  containerPort: {{ .Values.service.port }}
+                  protocol: TCP
+                {{- range $k, $v := .Values.service.extraTargets }}
+                - containerPort: {{ $v.port }}
+                  protocol: {{ $v.protocol |default "TCP" }}
+                  name: {{ $v.name }}
+                {{- end }}
+              livenessProbe:
+                {{ toYaml .Values.livenessProbe | nindent 16 }}
+              readinessProbe:
+                {{ toYaml .Values.readinessProbe | nindent 16 }}
+              resources:
+                {{ toYaml .Values.resources | nindent 16 }}
+              {{- if or (.Values.envSecret) (.Values.env) (.Values.existedSecret) (.Values.awsSecrets.enabled) (.Values.externalSecrets.enabled) }}
+              env:
+              {{- if (.Values.envSecret)}}
+              {{- range $k, $v := .Values.envSecret }}
+                - name: {{ $k }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "base-cronjob.fullname" $ }}
+                      key: {{ $k | lower | camelcase | untitle }}
+                      optional: false
+              {{- end }}
+              {{- end }}
+              {{- if (.Values.existedSecret)}}
+                {{ toYaml .Values.existedSecret | nindent 16 }}
+              {{- end }}
+              {{- if .Values.awsSecrets.enabled }}
+              {{- range $k, $v := .Values.awsSecrets.secrets }}
+              {{- if $v.jmesPath }}
+              {{- range $k1, $v1 := $v.jmesPath }}
+                - name: {{ $v1.objectAlias }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "base-cronjob.fullname" $root }}-{{ $k }}
+                      key: {{ $v1.objectAlias }}
+                      optional: false
+              {{- end }}
+              {{- end }}
+              {{- end }}
+              {{- end }}
+              {{- if .Values.externalSecrets.enabled }}
+              {{- range $k, $v := .Values.externalSecrets.secretValues }}
+                - name: {{ $v.env }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $root.Values.externalSecrets.target.name }}
+                      key: {{ $v.secretKey }}
+                      optional: false
+              {{- end }}
+              {{- end }}
+              {{- if (.Values.env) }}
+              {{- range $k, $v := .Values.env }}
+                - name: {{ $k }}
+                  value: {{ $v | quote }}
+              {{- end }}
+              {{- end }}
+              {{- end }}
+              {{- if or .Values.awsSecrets }}
+              volumeMounts:
+              {{- if .Values.awsSecrets.enabled }}
+              {{- range $k, $v := .Values.awsSecrets.secrets }}
+                - name: {{ $v.name }}-spc
+                  mountPath: {{ $v.mountPath | quote }}
+              {{- end }}
+              {{- end }}
+              {{- end }}
+          {{- with .Values.nodeSelector }}
+          nodeSelector:
+            {{ toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.affinity }}
+          affinity:
+            {{ toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.tolerations }}
+          tolerations:
+            {{ toYaml . | nindent 12 }}
+          {{- end }}

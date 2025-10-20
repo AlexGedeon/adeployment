@@ -1,0 +1,73 @@
+---
+image:
+  repository: registry.gitlab.com/libersave1/asb-media/aedflow/deduplication-service
+  tag: RELEASE-prod-4569a9bb #168
+replicaCount: 1
+nameOverride: deduplication-service
+imagePullSecrets:
+  - name: gitlab-registry-credentials
+serviceAccount:
+  create: false
+  name: default-application
+service:
+  port: 8080
+podSecurityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+resources: null
+livenessProbe:
+  httpGet:
+    path: /livez
+    port: http
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule
+env:
+  GO_ENV: production
+  MILVUS_ADDR: milvus.assbt-prod.svc:19530
+  KAFKA_BROKER: assbt-prod-redpanda.assbt-prod.svc:9093
+  KAFKA_TOPIC: metadata-extraction-service-v2
+  KAFKA_DLQ_TOPIC: deduplication-service-dlq-v1
+  KAFKA_SCHEMA_REGISTRY_URL: https://assbt-prod-redpanda.assbt-prod.svc:8081
+  KAFKA_SCHEMA_SUBJECT: metadata-extraction-service-v2-value
+  SERVER_PORT: 8080
+  GLINER_API_URL: http://gliner-service.assbt-prod.svc:8000
+  SENTENCE_TRANSFORMER_URL: http://sentence-transformer-service.assbt-prod.svc:8000
+  ORCHESTRATOR_API_URL: http://orchestration-service-web.assbt-prod.svc:8000
+  SKIP_PUBLISHING_BREAKING_NEWS: "false"
+existedSecret:
+  - name: KAFKA_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: milvus-kafka
+        key: kafka-admin-username
+  - name: KAFKA_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: milvus-kafka
+        key: kafka-admin-password
+  - name: MILVUS_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: milvus-user
+        key: milvus-deduplicator-user
+  - name: MILVUS_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: milvus-user
+        key: milvus-deduplicator-password
+  - name: POSTGRES_URI
+    valueFrom:
+      secretKeyRef:
+        name: deduplication-service-secret
+        key: postgres-uri

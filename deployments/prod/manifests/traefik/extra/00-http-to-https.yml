@@ -1,0 +1,17 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: 00-http-to-https
+  namespace: assbt-prod
+spec:
+  parentRefs:
+    - name: internal
+      sectionName: web
+      kind: Gateway
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

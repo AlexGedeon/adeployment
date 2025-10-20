@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: orchestration-service-collector
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  annotations:
+    argocd.argoproj.io/manifest-generate-paths: "/deployments/prod/manifests/orchestration-service-collector/extra"
+spec:
+  project: main
+  sources:
+    - repoURL: 'https://gitlab.com/libersave1/asb-media/devops/argocd-deployment.git'
+      path: deployments/prod/manifests/orchestration-service-collector/base-cronjob
+      targetRevision: HEAD
+      helm:
+        valueFiles:
+          - $values/deployments/prod/manifests/orchestration-service-collector/values.yaml
+          - $values/deployments/prod/manifests/orchestration-service-collector/values-override.yaml
+    - repoURL: 'https://gitlab.com/libersave1/asb-media/devops/argocd-deployment.git'
+      targetRevision: HEAD
+      path: deployments/prod/manifests/orchestration-service-collector/extra
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: assbt-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true

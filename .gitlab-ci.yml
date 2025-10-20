@@ -1,0 +1,31 @@
+---
+stages:
+  - validate
+  - lint
+
+# YAML Linting job
+yaml-lint:
+  stage: lint
+  image: python:3.13-alpine
+  needs: []
+  before_script:
+    - pip install yamllint
+  script:
+    - echo "Linting YAML files..."
+    - yamllint -c .yamllint.yml .
+  artifacts:
+    paths:
+      - yamllint-report.txt
+    when: on_failure
+    expire_in: 1 week
+
+# Validate yaml
+yaml-validate:
+  stage: validate
+  image: python:3.13-alpine
+  needs: []
+  script:
+    - echo "Checking Yaml files..."
+    - find deployments/*/manifests -name "values*.yaml" -type f -exec yq '.' {} \; > /dev/null
+  before_script:
+    - apk add --no-cache yq

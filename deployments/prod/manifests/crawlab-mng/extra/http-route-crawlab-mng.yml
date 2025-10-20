@@ -1,0 +1,16 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-route-crawlab-mng
+  namespace: assbt-prod
+spec:
+  parentRefs:
+    - name: internal
+  hostnames:
+    - crawlab.prod-assbt.evasrebil.com
+  rules:
+    - backendRefs:
+        - name: assbt-prod-crawlab-mng
+          namespace: assbt-prod
+          port: 8080

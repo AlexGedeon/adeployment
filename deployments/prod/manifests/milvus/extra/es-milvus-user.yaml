@@ -1,0 +1,25 @@
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: es-milvus-user
+  namespace: assbt-prod
+spec:
+  refreshInterval: 1h
+  data:
+    - remoteRef:
+        key: assbt-prod-assbt-prod-app-8usl-secret
+        property: milvus-deduplicator-user
+        version: AWSCURRENT
+      secretKey: milvus-deduplicator-user
+    - remoteRef:
+        key: assbt-prod-assbt-prod-app-8usl-secret
+        property: milvus-deduplicator-password
+        version: AWSCURRENT
+      secretKey: milvus-deduplicator-password
+  secretStoreRef:
+    kind: SecretStore
+    name: external-secret-assbt-prod
+  target:
+    creationPolicy: Owner
+    name: milvus-user

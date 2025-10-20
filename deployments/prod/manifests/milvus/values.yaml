@@ -1,0 +1,253 @@
+cluster:
+  enabled: true
+
+pulsar:
+  enabled: false
+
+pulsarv3:
+  enabled: false
+
+minio:
+  enabled: false
+
+metrics:
+  enabled: false
+
+kafka:
+  enabled: false
+
+externalKafka:
+  enabled: false
+
+serviceAccount:
+  create: false
+  name: milvus-default-service-account
+
+volumes:
+  - name: assbt-prod-redpanda-default-cert
+    secret:
+      secretName: assbt-prod-redpanda-default-cert
+      items:
+        - key: ca.crt
+          path: ca.crt
+      defaultMode: 420
+volumeMounts:
+  - name: assbt-prod-redpanda-default-cert
+    readOnly: true
+    mountPath: /secrets/
+
+externalS3:
+  enabled: true
+  host: s3.eu-central-1.amazonaws.com
+  port: "443"
+  useSSL: true
+  bucketName: assbt-prod-s3-milvus-data-j6sl
+  useIAM: true
+  cloudProvider: aws
+  region: eu-central-1
+
+mixCoordinator:
+  replicas: 1
+  extraEnv:
+    - name: KAFKA_SASL_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-username
+    - name: KAFKA_SASL_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-password
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 4Gi
+    requests:
+      cpu: 300m
+      memory: 2Gi
+  nodeSelector:
+    Group: main-instance
+  tolerations:
+    - key: dedicated
+      value: main
+      effect: NoSchedule
+
+proxy:
+  replicas: 2
+  extraEnv:
+    - name: KAFKA_SASL_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-username
+    - name: KAFKA_SASL_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-password
+  resources:
+    limits:
+      cpu: 500m
+      memory: 2Gi
+    requests:
+      cpu: 200m
+      memory: 1Gi
+  nodeSelector:
+    Group: main-instance
+  tolerations:
+    - key: dedicated
+      value: main
+      effect: NoSchedule
+
+indexNode:
+  replicas: 2
+  extraEnv:
+    - name: KAFKA_SASL_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-username
+    - name: KAFKA_SASL_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-password
+  resources:
+    limits:
+      cpu: 4000m
+      memory: 8Gi
+    requests:
+      cpu: 2000m
+      memory: 4Gi
+  nodeSelector:
+    Group: main-instance
+  tolerations:
+    - key: dedicated
+      value: main
+      effect: NoSchedule
+
+dataNode:
+  replicas: 1
+  extraEnv:
+    - name: KAFKA_SASL_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-username
+    - name: KAFKA_SASL_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-password
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 4Gi
+    requests:
+      cpu: 250m
+      memory: 2Gi
+  nodeSelector:
+    Group: main-instance
+  tolerations:
+    - key: dedicated
+      value: main
+      effect: NoSchedule
+
+queryNode:
+  replicas: 2
+  extraEnv:
+    - name: KAFKA_SASL_USERNAME
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-username
+    - name: KAFKA_SASL_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: milvus-kafka
+          key: kafka-admin-password
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 8Gi
+    requests:
+      cpu: 500m
+      memory: 4Gi
+  nodeSelector:
+    Group: main-instance
+  tolerations:
+    - key: dedicated
+      value: main
+      effect: NoSchedule
+
+etcd:
+  enabled: true
+  persistence:
+    size: 20Gi
+    storageClass: ebs-gp3
+  extraEnvVars:
+    - name: ETCD_QUOTA_BACKEND_BYTES
+      value: "4294967296"
+    - name: ETCD_HEARTBEAT_INTERVAL
+      value: "500"
+    - name: ETCD_ELECTION_TIMEOUT
+      value: "2500"
+    - name: ETCD_SNAPSHOT_COUNT
+      value: "10000"
+    - name: ETCD_ENABLE_PPROF
+      value: "true"
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+  nodeSelector:
+    Group: milvus-etcd-cluster
+  tolerations:
+    - key: dedicated
+      value: milvus-etcd
+      effect: NoSchedule
+
+attu:
+  enabled: true
+
+extraConfigFiles:
+  user.yaml: |
+    common:
+      security:
+        authorizationEnabled: true
+    mq:
+      type: kafka
+    messageQueue: kafka
+    kafka:
+      brokerList: assbt-prod-redpanda.assbt-prod.svc.cluster.local:9093
+      securityProtocol: SASL_SSL
+      saslMechanisms: SCRAM-SHA-512
+      saslUsername: ""
+      saslPassword: ""
+      ssl:
+        enabled: true
+        tlsCaCert: /secrets/ca.crt
+
+ingress:
+  enabled: true
+  ingressClassName: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/group.name: management.internal
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+    alb.ingress.kubernetes.io/backend-protocol-version: "GRPC"
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}, {"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/target-type: ip
+  rules:
+    - host: milvus.prod-assbt.evasrebil.com
+      path: "/"
+      pathType: "Prefix"
+#  tls:
+#    - hosts:
+#      - '*.prod-assbt.evasrebil.com'

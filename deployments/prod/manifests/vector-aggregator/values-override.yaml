@@ -1,0 +1,12 @@
+# Environment-specific overrides for the Vector Aggregator in prod
+# Keep minimal; primary config lives in values.yaml
+replicas: 2
+serviceAccount:
+  create: false
+  name: default-application-sa
+nodeSelector:
+  Group: main-instance
+tolerations:
+  - key: dedicated
+    value: main
+    effect: NoSchedule

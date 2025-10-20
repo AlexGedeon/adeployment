@@ -1,0 +1,18 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: general-basic-auth
+spec:
+  basicAuth:
+    removeHeader: true
+    realm: Merchants-Services
+    secret: general-basic-auth-secret
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: general-basic-auth-secret
+  namespace: assbt-prod
+data:
+  users: Y29uc29sZTokMnkkMDUkME5QN2NSbzU2MFZsMWcucEQ2eko4LkxnR1VWNTBvdXp5Ni9KTDJHa0FYN1B6QVE0L0tyVWU=

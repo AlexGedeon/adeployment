@@ -1,0 +1,83 @@
+nodeSelector:
+  Group: redpanda-cluster
+
+tolerations:
+  - key: "dedicated"
+    operator: "Equal"
+    value: "redpanda"
+    effect: "NoSchedule"
+
+auth:
+  sasl:
+    enabled: true
+    secretRef: "redpanda-users"
+    users: []
+
+config:
+  cluster:
+    auto_create_topics_enabled: true
+
+external:
+  enabled: true
+  type: NodePort
+  domain: prod-assbt.evasrebil.com
+
+resources:
+  cpu:
+    cores: 1500m
+  memory:
+    container:
+      max: 6Gi
+
+storage:
+  persistentVolume:
+    enabled: true
+    size: 200Gi
+    storageClass: ebs-gp3
+
+console:
+  enabled: true
+  configmap:
+    create: false
+  secret:
+    create: false
+  deployment:
+    create: false
+  console: {}
+#    config:
+#      kafka:
+#        brokers:
+#          - assbt-prod-redpanda-0.assbt-prod-redpanda.assbt-prod.svc.cluster.local.:9093
+#          - assbt-prod-redpanda-1.assbt-prod-redpanda.assbt-prod.svc.cluster.local.:9093
+#          - assbt-prod-redpanda-2.assbt-prod-redpanda.assbt-prod.svc.cluster.local.:9093
+#        sasl:
+#          enabled: true
+#        schemaRegistry:
+#          enabled: true
+#          tls:
+#            caFilepath: /etc/tls/certs/default/ca.crt
+#            certFilepath: ""
+#            enabled: true
+#            insecureSkipTlsVerify: false
+#            keyFilepath: ""
+#          urls:
+#            - https://assbt-prod-redpanda-0.assbt-prod-redpanda.assbt-prod.svc.cluster.local.:8081
+#            - https://assbt-prod-redpanda-1.assbt-prod-redpanda.assbt-prod.svc.cluster.local.:8081
+#            - https://assbt-prod-redpanda-2.assbt-prod-redpanda.assbt-prod.svc.cluster.local.:8081
+#        tls:
+#          caFilepath: /etc/tls/certs/default/ca.crt
+#          certFilepath: ""
+#          enabled: true
+#          insecureSkipTlsVerify: false
+#          keyFilepath: ""
+#      redpanda:
+#        adminApi:
+#          enabled: true
+#          tls:
+#            caFilepath: /etc/tls/certs/default/ca.crt
+#            certFilepath: ""
+#            enabled: true
+#            insecureSkipTlsVerify: false
+#            keyFilepath: ""
+#          urls:
+#            - https://assbt-prod-redpanda.assbt-prod.svc.cluster.local.:9644
